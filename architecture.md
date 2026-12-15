@@ -1,77 +1,12 @@
 # **Homelab architecture overview**
 
 
-```
-
-                         +-------------------+
-                         |     Internet      |
-                         +---------+---------+
-                                   |
-                         +---------+---------+
-                         |    Wi-Fi Router   |
-                         |   DHCP / Gateway  |
-                         +---------+---------+
-                                   |
-                 +-----------------+-----------------+
-                 |                                   |
-             Ethernet                            Ethernet
-             Fixed IP                              DHCP
-                 |                                   |
-  +--------------+------------+    +-----------------+-----------------------+
-  |            Infra            |    |                 Homelab                 |
-  |        infra.local        |    |                                         |
-  |                           |    |             homelab.local               |
-  |                           |    |                                         |
-  |                           |    |  Debian                                 |
-  |  +---------------------+  |    |                                         |
-  |  | Pi-hole             |  |    |  +-----------------------------------+  |
-  |  | DNS / AdBlock       |  |    |  | OpenMediaVault                  |  |
-  |  +---------------------+  |    |  |                                   |  |
-  |                           |    |  | OMV Web UI   OMV Compose Plugin   |  |
-  |  +---------------------+  |    |  | SMB / NFS    SMART                |  |
-  |  | Avahi / mDNS        |  |    |  | ext4         mergerfs             |  |
-  |  +---------------------+  |    |  +-----------------------------------+  |
-  |                           |    |                                         |
-  +---------------------------+    |  +-----------------------------------+  |
-                                   |  | Avahi / mDNS                      |  |
-                                   |  +-----------------------------------+  |
-                                   |                                         |
-                                   |  +-----------------------------------+  |
-                                   |  | Docker Engine + Docker Compose    |  |
-                                   |  |                                   |  |
-                                   |  |  +-------------+ +-------------+  |  |
-                                   |  |  | docker-mdns | |   Traefik   |  |  |
-                                   |  |  +-------------+ +-------------+  |  |
-                                   |  |                                   |  |
-                                   |  |  +-------------+                  |  |
-                                   |  |  |  Nextcloud  |                  |  |
-                                   |  |  +-------------+                  |  |
-                                   |  |  +-------------+ +-------------+  |  |
-                                   |  |  |   Forgejo   | | Home Assist.|  |  |
-                                   |  |  +-------------+ +-------------+  |  |
-                                   |  |  +-------------+ +-------------+  |  |
-                                   |  |  |  Syncthing  | | PostgreSQL  |  |  |
-                                   |  |  +-------------+ +-------------+  |  |
-                                   |  |  +-------------+ +-------------+  |  |
-                                   |  |  |    Redis    | |RustDesk OSS |  |  |
-                                   |  |  +-------------+ +-------------+  |  |
-                                   |  +-----------------------------------+  |
-                                   |                                         |
-                                   |  +-----------------------------------+  |
-                                   |  | NVMe SSD                          |  |
-                                   |  | OS / Docker / Configs / AppData   |  |
-                                   |  +-----------------------------------+  |
-                                   |                                         |
-                                   +-------------------+---------------------+
-                                                       |
-                                                   USB
-                                                       |
-                                   +-------------------+---------------------+
-                                   |         External storage                |
-                                   |                                         |
-                                   |         ext4 / mergerfs disks          |
-                                   |                                         |
-                                   +-----------------------------------------+
+```mermaid
+flowchart TD
+    Internet --> Router["<b>Wi-Fi router</b><br/>DHCP / gateway"]
+    Router -->|"Ethernet · fixed IP"| Infra["<b>Infra</b><br/>infra.local"]
+    Router -->|"Ethernet · DHCP"| Homelab["<b>Homelab</b><br/>homelab.local"]
+    Homelab -->|USB| DAS["<b>External storage</b><br/>ext4 / mergerfs disks"]
 ```
 
 
@@ -83,6 +18,22 @@
 **Homelab**
 
 `homelab.local` · Ethernet · DHCP
+
+```mermaid
+flowchart TD
+    subgraph Homelab["<b>Homelab</b>"]
+        Debian[Debian]
+        OMV["<b>OpenMediaVault</b><br/>Web UI · Compose plugin<br/>SMB / NFS · SMART<br/>ext4 · mergerfs"]
+        HostAvahi["Avahi / mDNS"]
+        subgraph Docker["<b>Docker Engine + Docker Compose</b>"]
+            direction LR
+            InfraServices["<b>Infrastructure</b><br/>docker-mdns · Traefik"]
+            Apps["<b>Applications</b><br/>Nextcloud · Forgejo<br/>Home Assistant · Syncthing"]
+            Data["<b>Data</b><br/>PostgreSQL · Redis"]
+            Access["<b>Remote access</b><br/>RustDesk OSS"]
+        end
+    end
+```
 
 |Component|Choice|
 |---|---|
@@ -132,41 +83,19 @@ The planned setup uses:
 
 **DHCP + Avahi + docker-mdns + Traefik.**
 
-```
-             +-----------------------------------------+
-             |             Client Devices              |
-             |                                         |
-             +--------------------+--------------------+
-                                  |
-                 +----------------+----------------+
-                 |                                 |
-          Local resources                   Internet resources
-            *.local                           *.com / *.org
-                 |                                 |
-            mDNS / UDP                        DNS / UDP
-              5353                                53
-                 |                                 |
-                 v                                 v
-     +-------------------------+       +-------------------------+
-     |         Homelab         |       |          Infra          |
-     |                         |       |                         |
-     |  +-------------------+  |       |  +-------------------+  |
-     |  |       Avahi       |  |       |  |      Pi-hole      |  |
-     |  +---------+---------+  |       |  +---------+---------+  |
-     |            ^            |       |            |            |
-     |            |            |       +------------|------------+
-     |  +---------+---------+  |                    |
-     |  |    docker-mdns    |  |                    v
-     |  +---------+---------+  |       +-------------------------+
-     |            ^            |       |      Upstream DNS       |
-     |            |            |       +-------------------------+
-     |      Docker events      |
-     |            |            |
-     |  +---------+---------+  |
-     |  |   Docker Engine   |  |
-     |  +-------------------+  |
-     |                         |
-     +-------------------------+
+```mermaid
+flowchart TD
+    Clients[Client devices] -->|"*.local · mDNS / UDP 5353"| Avahi
+    Clients -->|"Internet domains · DNS / UDP 53"| Pihole
+    subgraph Homelab["<b>Homelab</b>"]
+        Avahi
+        Mdns[docker-mdns] --> Avahi
+        Docker[Docker Engine] -->|Docker events| Mdns
+    end
+    subgraph Infra["<b>Infra</b>"]
+        Pihole[Pi-hole]
+    end
+    Pihole --> Upstream[Upstream DNS]
 ```
 
 ### **Domain names**
@@ -227,63 +156,34 @@ No separate scripts, systemd templates, event handlers, or manual DNS settings a
 
 # **Docker networks**
 
-```
-                              HOME LAN
-                                  |
-                              HTTP :80
-                                  |
- +--------------------------------+--------------------------------------+
- |                            Homelab                                     |
- |                                                                       |
- |  +-----------------------------------------------------------------+  |
- |  |                     proxy network                               |  |
- |  |                                                                 |  |
- |  |                       +-------------+                           |  |
- |  |                       |   Traefik   |                           |  |
- |  |                       +------+------+                           |  |
- |  |                              |                                  |  |
- |  |       +----------------------+----------+----------+            |  |
- |  |       |                      |          |          |            |  |
- |  |       v                      v          v          v            |  |
- |  |  +---------+            +---------+ +--------+ +---------+      |  |
- |  |  |Nextcloud|            | Forgejo | |   HA   | |Syncthing|      |  |
- |  |  +----+----+            +----+----+ +--------+ +---------+      |  |
- |  |       |                      |                                  |  |
- |  +-------|----------------------|----------------------------------+  |
- |          |                      |                                     |
- |          v                      v                                     |
- |  +----------------------+  +----------------------+                   |
- |  | nextcloud_backend    |  | forgejo_backend      |                   |
- |  |                      |  |                      |                   |
- |  |  +----------------+  |  |  +----------------+  |                   |
- |  |  |   PostgreSQL   |  |  |  |   PostgreSQL   |  |                   |
- |  |  +----------------+  |  |  +----------------+  |                   |
- |  |                      |  |                      |                   |
- |  |  +----------------+  |  |                      |                   |
- |  |  |     Redis      |  |  |                      |                   |
- |  |  +----------------+  |  |                      |                   |
- |  |                      |  |                      |                   |
- |  +----------------------+  +----------------------+                   |
- |                                                                       |
- |  +-----------------------------------------------------------------+  |
- |  |                      Host Network                               |  |
- |  |                                                                 |  |
- |  |   +-------------+    +-------------+    +-------------------+   |  |
- |  |   | docker-mdns |    |    Avahi    |    |    SMB / NFS      |   |  |
- |  |   +-------------+    +-------------+    +-------------------+   |  |
- |  |   +-------------------+                                         |  |
- |  |   | RustDesk hbbs/hbbr |                                         |  |
- |  |   +-------------------+                                         |  |
- |  |                                                                 |  |
- |  +-----------------------------------------------------------------+  |
- |                                                                       |
- |  +-----------------------------------------------------------------+  |
- |  |                       Docker Engine                             |  |
- |  |                                                                 |  |
- |  |   Embedded DNS / IPAM / Bridge Networks / Port Mapping          |  |
- |  +-----------------------------------------------------------------+  |
- |                                                                       |
- +-----------------------------------------------------------------------+
+```mermaid
+flowchart TD
+    LAN[Home LAN] -->|"HTTP :80"| Traefik
+    subgraph Homelab["<b>Homelab</b>"]
+        subgraph Proxy["<b>proxy network</b>"]
+            Traefik --> Nextcloud
+            Traefik --> Forgejo
+            Traefik --> HA[Home Assistant]
+            Traefik --> Syncthing
+        end
+        subgraph NextcloudBackend["<b>nextcloud_backend</b>"]
+            NextcloudDB[PostgreSQL]
+            Redis
+        end
+        Nextcloud --> NextcloudDB
+        Nextcloud --> Redis
+        subgraph ForgejoBackend["<b>forgejo_backend</b>"]
+            ForgejoDB[PostgreSQL]
+        end
+        Forgejo --> ForgejoDB
+        subgraph Host["<b>Host network</b>"]
+            Mdns[docker-mdns]
+            Avahi
+            Files[SMB / NFS]
+            RustDesk[RustDesk hbbs / hbbr]
+        end
+        Engine["<b>Docker Engine</b><br/>Embedded DNS · IPAM · bridge networks · port mapping"]
+    end
 ```
 
 | Network             | Purpose                                       |
