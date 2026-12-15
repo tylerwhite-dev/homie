@@ -2,15 +2,17 @@
 
 RustDesk Server OSS runs on Homelab using Docker Compose with host networking. `hbbs` registers devices and coordinates direct connections; `hbbr` provides a fallback relay when P2P is unavailable. Successful P2P connections on the local network do not use the relay.
 
-```
-                  homelab.local
-             +---------------------+
-             | hbbs (ID / rendez.) |
-             | hbbr (relay)        |
-             +---+-------------+---+
-                 |             |
-             Client A <----> Client B
-                    Direct P2P
+```mermaid
+flowchart TD
+    subgraph Server["<b>homelab.local</b>"]
+        hbbs["hbbs · ID / rendezvous"]
+        hbbr["hbbr · relay"]
+    end
+    hbbs --- ClientA[Client A]
+    hbbs --- ClientB[Client B]
+    ClientA <-->|Direct P2P| ClientB
+    ClientA -.->|Fallback| hbbr
+    ClientB -.->|Fallback| hbbr
 ```
 
 | Parameter | Choice |
