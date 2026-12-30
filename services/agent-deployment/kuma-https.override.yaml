@@ -1,0 +1,13 @@
+services:
+  kuma:
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/homie-ca/rootCA.pem
+    extra_hosts:
+      cloud.local: "${HOMELAB_IP:?set the reserved Homelab IP}"
+    volumes:
+      - type: bind
+        source: ./certs/rootCA.pem
+        target: /run/homie-ca/rootCA.pem
+        read_only: true
+        bind:
+          create_host_path: false

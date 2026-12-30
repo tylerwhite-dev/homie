@@ -6,3 +6,4 @@
 - Keep detailed settings in one document and link to it from the others. Update the links when you move a file.
 - Do not add passwords, private keys, tokens, or other secrets to the repository. Use placeholders in examples.
 - Mark plans and unverified settings as such. Only describe a setting as deployed or tested when that has happened.
+- For deployment requests, read [the service deployment instructions](services/AGENTS.md) before taking deployment actions.

@@ -2,6 +2,8 @@
 
 The [architecture](architecture.md) covers the nodes, network, storage and deployment order. Each [service guide](services/) explains how to install the service, start it and check that it works.
 
+For an agent-led deployment, use the [agent deployment guide](services/agent-deployment/README.md) to gather local inputs, run the projects in order and verify each service.
+
 ## Deployment guides
 
 | Area | Guides |

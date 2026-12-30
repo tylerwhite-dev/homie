@@ -1,0 +1,39 @@
+# Copy outside the repository. Fill in values for this deployment.
+# Put passwords, tokens and private keys in approved local storage.
+deployment:
+  # Fill in the scope agreed with the user. An empty list authorizes no deployment.
+  selected_services: []
+  time_zone: null
+  lan_ipv4_subnet: null
+  lan_test_client: null
+  source_revision: null
+  notification_channel: null
+
+homelab:
+  reserved_ipv4: null
+  ethernet_interface: null
+  ssh_user: null
+  omv_compose_root: null
+  nvme_appdata_path: null
+  storage_mount: null
+  storage_filesystem_uuid: null
+  forgejo_uid: null
+  forgejo_gid: null
+  syncthing_uid: null
+  syncthing_gid: null
+
+infra:
+  reserved_ipv4: null
+  ethernet_interface: null
+  ssh_user: null
+  compose_root: null
+  pihole_upstream_resolver: null
+
+proxy:
+  subnet: null
+  dynamic_ip_range: null
+  traefik_ipv4: null
+  ca_public_certificate_path_on_admin_client: null
+
+# Key by service or image. Record the tag tested on the target platform.
+image_tags: {}
