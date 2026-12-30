@@ -1,0 +1,12 @@
+http:
+  routers:
+    nextcloud:
+      entryPoints: [websecure]
+      rule: Host(`cloud.local`)
+      service: nextcloud
+      tls: {}
+  services:
+    nextcloud:
+      loadBalancer:
+        servers:
+          - url: http://homie-nextcloud:80

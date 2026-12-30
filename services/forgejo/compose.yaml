@@ -1,0 +1,46 @@
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:15
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      USER_UID: "${FORGEJO_UID:?set the Forgejo user ID}"
+      USER_GID: "${FORGEJO_GID:?set the Forgejo group ID}"
+      FORGEJO__database__DB_TYPE: postgres
+      FORGEJO__database__HOST: db:5432
+      FORGEJO__database__NAME: forgejo
+      FORGEJO__database__USER: forgejo
+      FORGEJO__database__PASSWD: "${FORGEJO_DB_PASSWORD:?set the Forgejo database password}"
+      FORGEJO__server__ROOT_URL: http://git.local/
+      FORGEJO__server__DISABLE_SSH: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+    volumes:
+      - "${APPDATA:?set the NVMe appdata path}/forgejo:/data"
+    networks:
+      proxy:
+        aliases: [homie-forgejo]
+      forgejo_backend:
+    labels:
+      docker-mdns.enable: "true"
+      docker-mdns.host: "git.local"
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_ADMIN_PASSWORD:?set the PostgreSQL bootstrap password}"
+    volumes:
+      - "${APPDATA:?set the NVMe appdata path}/postgres/forgejo:/var/lib/postgresql/data"
+    networks: [forgejo_backend]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+networks:
+  proxy:
+    external: true
+  forgejo_backend:
+    name: forgejo_backend
+    internal: true

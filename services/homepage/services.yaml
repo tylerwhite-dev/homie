@@ -1,0 +1,12 @@
+- Homelab:
+    - Nextcloud:
+        href: https://cloud.local/
+    - Forgejo:
+        href: http://git.local/
+    - Immich:
+        href: https://photos.local/
+    - Jellyfin:
+        href: http://media.local/
+- Infra:
+    - Pi-hole:
+        href: http://infra.local/admin/

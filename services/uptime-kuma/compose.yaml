@@ -1,0 +1,11 @@
+services:
+  kuma:
+    image: louislam/uptime-kuma:2
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      UPTIME_KUMA_HOST: "${INFRA_IP:?set the reserved Ethernet IP}"
+    volumes:
+      - kuma-data:/app/data
+volumes:
+  kuma-data:

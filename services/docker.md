@@ -3,7 +3,7 @@
 ## Download and start
 
 - On Homelab, install Docker through [openmediavault-compose](openmediavault-compose.md), using the OMV-Extras Docker repository.
-- On Infra, use [Docker Engine for Debian](https://docs.docker.com/engine/install/debian/) on supported Debian or the supported 64-bit Raspberry Pi OS path described there. For Raspberry Pi OS (32-bit), check [Docker's Raspberry Pi OS guide](https://docs.docker.com/engine/install/raspberry-pi-os/) and [Uptime Kuma's](uptime-kuma.md) image platform before installation. Use the codename and architecture reported by Infra. Install Docker Engine and the Compose plugin from the same package source.
+- On Infra, use [Docker Engine for Debian](https://docs.docker.com/engine/install/debian/) on supported Debian or the supported 64-bit Raspberry Pi OS path described there. For Raspberry Pi OS (32-bit), check [Docker's Raspberry Pi OS guide](https://docs.docker.com/engine/install/raspberry-pi-os/) and [Uptime Kuma's](uptime-kuma/README.md) image platform before installation. Use the codename and architecture reported by Infra. Install Docker Engine and the Compose plugin from the same package source.
 
 ```sh
 sudo systemctl enable --now docker

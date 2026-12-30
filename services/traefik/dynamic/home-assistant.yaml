@@ -1,0 +1,11 @@
+http:
+  routers:
+    ha:
+      entryPoints: [web]
+      rule: Host(`ha.local`)
+      service: ha
+  services:
+    ha:
+      loadBalancer:
+        servers:
+          - url: http://homelab-host:8123

@@ -1,0 +1,11 @@
+http:
+  routers:
+    jellyfin:
+      entryPoints: [web]
+      rule: Host(`media.local`)
+      service: jellyfin
+  services:
+    jellyfin:
+      loadBalancer:
+        servers:
+          - url: http://homie-jellyfin:8096

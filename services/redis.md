@@ -2,7 +2,7 @@
 
 ## Download and start
 
-The [Nextcloud Compose project](nextcloud.md) pulls the [official Redis image](https://hub.docker.com/_/redis) and starts Redis on the private backend network. Nextcloud uses Redis for caching and transactional file locking. Redis stores its data on NVMe and relies on the backend network for isolation. Leave port 6379 unpublished and limit that network to the Nextcloud stack.
+The [Nextcloud Compose project](nextcloud/README.md) pulls the [official Redis image](https://hub.docker.com/_/redis) and starts Redis on the private backend network. Nextcloud uses Redis for caching and transactional file locking. Redis stores its data on NVMe and relies on the backend network for isolation. Leave port 6379 unpublished and limit that network to the Nextcloud stack.
 
 ## Verify
 

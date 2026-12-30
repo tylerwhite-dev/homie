@@ -1,0 +1,11 @@
+http:
+  routers:
+    nas:
+      entryPoints: [web]
+      rule: Host(`nas.local`)
+      service: nas
+  services:
+    nas:
+      loadBalancer:
+        servers:
+          - url: http://homelab-host:8080

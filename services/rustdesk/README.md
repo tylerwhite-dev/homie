@@ -27,26 +27,7 @@ flowchart TD
 
 ## Docker Compose
 
-```yaml
-services:
-  hbbs:
-    image: rustdesk/rustdesk-server:latest
-    command: hbbs
-    network_mode: host
-    volumes:
-      - /srv/appdata/rustdesk:/root
-    depends_on:
-      - hbbr
-    restart: unless-stopped
-
-  hbbr:
-    image: rustdesk/rustdesk-server:latest
-    command: hbbr
-    network_mode: host
-    volumes:
-      - /srv/appdata/rustdesk:/root
-    restart: unless-stopped
-```
+Copy [compose.yaml](compose.yaml) into `/srv/compose/rustdesk/`.
 
 Start from `/srv/compose/rustdesk/` with `docker compose up -d`. Read the public key with `cat /srv/appdata/rustdesk/id_ed25519.pub`. Keep the private key on Homelab. Use the host firewall to limit access to the RustDesk ports to the LAN.
 
@@ -58,7 +39,7 @@ For unattended access, prefer the native DEB package with a system service on Li
 
 ## Verify
 
-1. Download clients for your devices from the [RustDesk releases](https://github.com/rustdesk/rustdesk/releases). Create or import the server project with [OMV Compose](openmediavault-compose.md). Confirm both containers are running and their logs show successful startup. On Homelab, check TCP ports 21115–21117 and UDP 21116 with `sudo ss -lntup`.
+1. Download clients for your devices from the [RustDesk releases](https://github.com/rustdesk/rustdesk/releases). Create or import the server project with [OMV Compose](../openmediavault-compose.md). Confirm both containers are running and their logs show successful startup. On Homelab, check TCP ports 21115–21117 and UDP 21116 with `sudo ss -lntup`.
 2. Register two clients on the main home network with the server name and public key. Connect by device ID and check the session information for a direct connection. Confirm input and screen sharing work with the controlled device's OS permissions.
 3. If the chosen client offers an **Always connect via relay** option, enable it for a test and set the relay address to `homelab.local:21117`. Reconnect and confirm the session reports a relay connection. Restore the original client setting. If the option is unavailable, record relay verification as pending.
 4. Repeat on each client OS and after a DHCP address change. If a client can't resolve `homelab.local`, try Homelab's current IP. If the IP works, check name resolution. If it also fails, check the server and firewall.

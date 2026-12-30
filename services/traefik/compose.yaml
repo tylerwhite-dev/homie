@@ -1,0 +1,25 @@
+services:
+  traefik:
+    image: "traefik:${TRAEFIK_TAG:?set the tested Traefik image tag}"
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    command:
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --providers.file.directory=/etc/traefik/dynamic
+    extra_hosts:
+      - "homelab-host:host-gateway"
+    volumes:
+      - ./dynamic:/etc/traefik/dynamic:ro
+      - ./certs:/etc/traefik/certs:ro
+    networks:
+      proxy:
+        ipv4_address: "${TRAEFIK_IP:?set the reserved proxy address}"
+    labels:
+      docker-mdns.enable: "true"
+      docker-mdns.host: "nas.local"
+networks:
+  proxy:
+    external: true

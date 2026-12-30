@@ -1,6 +1,6 @@
 # LAN HTTPS for cloud.local
 
-The plan has no public domain, so use a private CA on a trusted administration computer. Each [Nextcloud](nextcloud.md) client needs to trust the CA's public certificate. Some Android apps require you to add the CA in the app. Others reject user-installed CAs. Test with the official Nextcloud app and DAVx⁵ before moving primary accounts.
+The plan has no public domain, so use a private CA on a trusted administration computer. Each [Nextcloud](nextcloud/README.md) client needs to trust the CA's public certificate. Some Android apps require you to add the CA in the app. Others reject user-installed CAs. Test with the official Nextcloud app and DAVx⁵ before moving primary accounts.
 
 ## Download and issue a certificate
 
@@ -16,7 +16,7 @@ Keep `rootCA-key.pem` private on the issuing computer and protect its backup. Di
 
 ## Configure Traefik
 
-In the existing [Traefik](traefik.md) Compose project, add TCP port mapping `443:443`, the flags `--entrypoints.websecure.address=:443` and `--entrypoints.web.asdefault=true`, and a read-only mount `./certs:/etc/traefik/certs:ro`. Add `dynamic/cloud-tls.yaml` beside the existing routes.
+The [Traefik project](traefik/README.md) already maps HTTPS and mounts the certificate directory. Install the two certificate files and add `dynamic/cloud-tls.yaml` beside the route files.
 
 ```yaml
 tls:
@@ -25,7 +25,7 @@ tls:
       keyFile: /etc/traefik/certs/cloud.local-key.pem
 ```
 
-Apply the changes in OMV and recreate Traefik. Note its address on the `proxy` network. Nextcloud uses that address for its trusted proxy setting. The [Nextcloud Compose labels](nextcloud.md#download-and-configure) set its router to `websecure` and enable TLS.
+Enable the [Nextcloud route](traefik/README.md#enable-routes), which selects `websecure` and TLS. Use Traefik's reserved address in the [Nextcloud settings](nextcloud/README.md#download-and-configure).
 
 ## Install trust and verify
 

@@ -6,7 +6,7 @@ This is the planned LAN setup. The deployment checks at the end are still pendin
 flowchart TD
     Internet --> Router["<b>Wi-Fi router</b><br/>DHCP / gateway"]
     Router -->|"Ethernet · DHCP reservation"| Infra["<b>Infra</b><br/>infra.local"]
-    Router -->|"Ethernet · DHCP"| Homelab["<b>Homelab</b><br/>homelab.local"]
+    Router -->|"Ethernet · DHCP reservation recommended"| Homelab["<b>Homelab</b><br/>homelab.local"]
     Homelab -->|USB| DAS["<b>External storage</b><br/>USB SSD first · DAS / mergerfs planned"]
 ```
 
@@ -14,7 +14,7 @@ flowchart TD
 
 ### Homelab
 
-`homelab.local` uses Ethernet and DHCP. The plan is to run Debian 13 and OpenMediaVault 8 on amd64.
+`homelab.local` uses Ethernet and DHCP. A [router DHCP reservation](services/router.md) is recommended for direct SSH, OMV and monitoring. The plan is to run Debian 13 and OpenMediaVault 8 on amd64.
 
 ```mermaid
 flowchart TD
@@ -25,8 +25,8 @@ flowchart TD
         subgraph Docker["<b>Docker Engine + Docker Compose</b>"]
             direction LR
             InfraServices["<b>Infrastructure</b><br/>docker-mdns · Traefik"]
-            Apps["<b>Applications</b><br/>Nextcloud · Forgejo<br/>Home Assistant · Syncthing"]
-            Data["<b>Data</b><br/>PostgreSQL · Redis"]
+            Apps["<b>Applications</b><br/>Nextcloud · Forgejo<br/>Home Assistant · Syncthing<br/>Immich · Jellyfin"]
+            Data["<b>Data</b><br/>PostgreSQL · Redis<br/>Immich database and cache"]
             Access["<b>Remote access</b><br/>RustDesk OSS"]
         end
     end
@@ -60,6 +60,8 @@ flowchart TD
 | PostgreSQL          | Databases                      | Docker | Core        |
 | Redis               | Nextcloud caching              | Docker | Core        |
 | RustDesk Server OSS | Remote access (hbbs + hbbr)    | Docker | Core        |
+| Immich              | Photo and video library        | Docker | Optional   |
+| Jellyfin            | Media streaming               | Docker | Optional   |
 | Homepage            | Dashboard                      | Docker | Optional    |
 
 OpenMediaVault will manage storage and Compose projects through the `openmediavault-compose` plugin. Cockpit, Dockge and Portainer are optional.
@@ -76,12 +78,12 @@ OpenMediaVault will manage storage and Compose projects through the `openmediava
 
 ## Network architecture
 
-The router assigns LAN addresses through DHCP. Avahi publishes local names, docker-mdns registers container names, and Traefik routes web traffic.
+The router assigns LAN addresses through DHCP. Avahi publishes local names, docker-mdns registers container names, and Traefik routes web traffic using file-based configuration.
 
 ```mermaid
 flowchart TD
     Clients[Client devices] -->|"*.local · mDNS / UDP 5353"| Avahi
-    Clients -->|"Internet domains · DNS / UDP 53"| Pihole
+    Clients -->|"Internet domains · DNS / TCP or UDP 53"| Pihole
     subgraph Homelab["<b>Homelab</b>"]
         Avahi
         Mdns[docker-mdns] --> Avahi
@@ -100,48 +102,22 @@ flowchart TD
 |`homelab.local`|Homelab, SSH|
 |`homelab.local:21116`|RustDesk ID Server|
 |`homelab.local:21117`|RustDesk Relay|
-|`https://cloud.local`|Nextcloud Files, Calendar, Contacts and Photos|
+|`https://cloud.local`|Nextcloud Files, Calendar, Contacts and optional Photos|
 |`git.local`|Forgejo|
 |`ha.local`|Home Assistant|
 |`sync.local`|Syncthing|
 |`nas.local`|OpenMediaVault|
 |`home.local`|Homepage|
+|`https://photos.local`|Immich|
+|`media.local`|Jellyfin|
 |`infra.local/admin`|Pi-hole|
 |`infra.local:3001`|Uptime Kuma|
 
 ### Adding a service
 
-For web services, specify docker-mdns and Traefik labels in `compose.yaml`. RustDesk uses its own TCP/UDP protocols and connects directly through the host address.
+Publish the LAN name with docker-mdns labels. Give the service a unique alias on the `proxy` network and enable a [Traefik route](services/traefik/README.md#enable-routes) pointing to that alias. Docker resolves the alias to the current container IP. Native and host-network services use a host route. RustDesk connects directly through the host address.
 
-The Forgejo example shows the labels. Use the [Forgejo guide](services/forgejo.md) to add the database.
-
-```
-services:
-  forgejo:
-    image: codeberg.org/forgejo/forgejo:15
-    restart: unless-stopped
-
-    volumes:
-      - /srv/appdata/forgejo:/data
-
-    networks:
-      - proxy
-
-    labels:
-      docker-mdns.enable: "true"
-      docker-mdns.host: "git.local"
-
-      traefik.enable: "true"
-      traefik.docker.network: "proxy"
-      traefik.http.routers.forgejo.rule: "Host(`git.local`)"
-      traefik.http.services.forgejo.loadbalancer.server.port: "3000"
-
-networks:
-  proxy:
-    external: true
-```
-
-On container startup, docker-mdns reads the labels and publishes the name through Avahi. Traefik reads its labels and adds the route. The labels replace per-service scripts, systemd templates, event handlers and manual DNS entries.
+Save each project's configuration, tested image versions and protected environment file. Document which data to copy and how to restore it. The [Forgejo recovery drill](services/forgejo/README.md#back-up-and-test-recovery) is the first test through the Compose CLI.
 
 ## Docker networks
 
@@ -153,6 +129,8 @@ flowchart TD
             Traefik --> Nextcloud
             Traefik --> Forgejo
             Traefik --> Syncthing
+            Traefik --> Immich
+            Traefik --> Jellyfin
         end
         subgraph NextcloudBackend["<b>nextcloud_backend</b>"]
             NextcloudDB[PostgreSQL]
@@ -164,6 +142,14 @@ flowchart TD
             ForgejoDB[PostgreSQL]
         end
         Forgejo --> ForgejoDB
+        subgraph ImmichBackend["Immich project network"]
+            ImmichDB[PostgreSQL]
+            ImmichCache[Valkey]
+            ImmichML[Machine learning]
+        end
+        Immich --> ImmichDB
+        Immich --> ImmichCache
+        Immich --> ImmichML
         subgraph Host["<b>Host network</b>"]
             Mdns[docker-mdns]
             Avahi
@@ -181,20 +167,21 @@ flowchart TD
 | `proxy`             | Traefik and web applications                 |
 | `nextcloud_backend` | Nextcloud, PostgreSQL, Redis                  |
 | `forgejo_backend`   | Forgejo, PostgreSQL                           |
+| Immich project network | Immich, its own PostgreSQL, Valkey and machine learning |
 | `host`              | docker-mdns, RustDesk, Home Assistant on Homelab, Uptime Kuma on Infra |
 | LAN                 | Physical devices                              |
 
 Docker's internal DNS resolves container names even when their IP addresses change.
 
-Move the OMV web interface to another port, such as 8080, so Traefik can listen on port 80. Add a Traefik route from `nas.local` to OMV on the host.
+Move the OMV web interface to port 8080 and route `nas.local` through Traefik. Keep direct access at the reserved Homelab IP on port 8080. Reserve a separate Docker network address for Traefik for applications that trust it as a proxy.
 
-Nextcloud will use [LAN HTTPS with a private CA](services/nextcloud-https.md). Client trust and compatibility are pending verification. Use [the Nextcloud client guide](services/nextcloud-clients.md) to pilot migration from Google Drive, Calendar, Contacts and Photos.
+Nextcloud and Immich will use [LAN HTTPS with a private CA](services/nextcloud-https.md). Client trust and compatibility are pending verification. Use [the Nextcloud client guide](services/nextcloud-clients.md) to pilot migration from Google Drive, Calendar, Contacts and Photos.
 
 SMB, SSH, RustDesk and Syncthing file transfers connect directly to their service ports.
 
 ## RustDesk remote access
 
-RustDesk Server OSS runs on Homelab. The [RustDesk guide](services/rustdesk.md) covers the server and clients.
+RustDesk Server OSS runs on Homelab. The [RustDesk guide](services/rustdesk/README.md) covers the server and clients.
 
 ## Storage
 
@@ -207,13 +194,14 @@ Start with one ext4 SSD in a USB enclosure. Add the DAS and mergerfs pool later 
 |Debian / OMV|✓||
 |Docker images|✓||
 |Compose configurations|✓||
-|PostgreSQL / Redis|✓||
+|Application databases and caches|✓||
+|Jellyfin configuration and cache|✓||
 |Git repositories|✓||
 |Home Assistant database|✓||
 |RustDesk keys and data|✓||
 |Movies and TV shows||✓|
 |Music||✓|
-|Photos||✓|
+|Immich library||✓|
 |Nextcloud files||✓|
 |Syncthing files||✓|
 |Documents and archives||✓|
@@ -234,6 +222,8 @@ If an HDD fails, its files are lost. Each remaining disk keeps its own file syst
 │   ├── nextcloud/
 │   ├── forgejo/
 │   ├── homeassistant/
+│   ├── immich/
+│   ├── jellyfin/
 │   ├── syncthing/
 │   └── rustdesk/
 │
@@ -243,6 +233,8 @@ If an HDD fails, its files are lost. Each remaining disk keeps its own file syst
 │   ├── redis/
 │   ├── forgejo/
 │   ├── homeassistant/
+│   ├── immich/
+│   ├── jellyfin/
 │   ├── syncthing/
 │   └── rustdesk/
 │
@@ -253,6 +245,7 @@ If an HDD fails, its files are lost. Each remaining disk keeps its own file syst
     │   └── music/
     ├── cloud/
     ├── photos/
+    │   └── immich/
     ├── documents/
     ├── sync/
     └── archives/
@@ -260,7 +253,7 @@ If an HDD fails, its files are lost. Each remaining disk keeps its own file syst
 
 OpenMediaVault assigns the mount points.
 
-During initial setup, check the external mount before starting Nextcloud and Syncthing by hand. Repeat the check after reboot. Add automatic startup once you've tested that both services wait for the mount.
+Follow the [external storage startup plan](services/storage.md#starting-storage-dependent-projects) for Nextcloud, Syncthing, Immich and Jellyfin.
 
 ## Backup power (planned)
 
@@ -283,7 +276,7 @@ Reserve Infra's address on the home router for Pi-hole. Clients resolve `git.loc
 
 | Device                | IP assignment   |
 | --------------------- | --------------- |
-| Homelab               | DHCP            |
+| Homelab               | DHCP reservation recommended |
 | Infra                 | DHCP reservation |
 | Docker containers     | Automatic       |
 | Client devices        | DHCP            |
@@ -295,7 +288,7 @@ See the [service dependency graph](service-dependencies.md) for runtime requirem
 | Event                   | Consequences                                             |
 | ----------------------- | -------------------------------------------------------- |
 | Homelab IP change       | Names remain available after mDNS updates                |
-| Container recreation    | Traefik updates the route                                |
+| Container recreation    | The route uses the service alias on the shared Docker network |
 | Pi-hole outage          | Local services remain available                          |
 | RustDesk hbbs failure   | New ID connections fail. Direct IP may work.      |
 | RustDesk hbbr failure   | Direct P2P connections work. Relay connections fail.        |
@@ -316,7 +309,7 @@ See the [service dependency graph](service-dependencies.md) for runtime requirem
 
 ### Network infrastructure
 
-[Router and DHCP](services/router.md), [Avahi](services/avahi.md), [docker-mdns](services/docker-mdns.md), [Traefik](services/traefik.md). Verify mDNS and DHCP address changes.
+[Router and DHCP](services/router.md), [Avahi](services/avahi.md), [docker-mdns](services/docker-mdns/README.md), [Traefik](services/traefik/README.md). Verify mDNS and DHCP address changes.
 
 ### Storage
 
@@ -328,15 +321,19 @@ Install and test backup power using the [UPS deployment guide](services/ups.md).
 
 ### Core applications
 
-[Forgejo](services/forgejo.md), [Nextcloud](services/nextcloud.md), [PostgreSQL](services/postgresql.md), [Redis](services/redis.md), [Syncthing](services/syncthing.md), [RustDesk](services/rustdesk.md). Verify Nextcloud client access, RustDesk registration, P2P and relay. Add [Homepage](services/homepage.md) if desired.
+[Forgejo](services/forgejo/README.md), [Nextcloud](services/nextcloud/README.md), [PostgreSQL](services/postgresql.md), [Redis](services/redis.md), [Syncthing](services/syncthing/README.md), [RustDesk](services/rustdesk/README.md). Verify Nextcloud client access, RustDesk registration, P2P and relay. Add [Homepage](services/homepage/README.md) if desired.
+
+### Photos and media
+
+Pilot [Immich](services/immich/README.md) with a sample photo library and verify an independent backup before migrating photos. Use [Jellyfin](services/jellyfin/README.md) to stream the media library from the SSD.
 
 ### Home automation
 
-[Home Assistant](services/home-assistant.md).
+[Home Assistant](services/home-assistant/README.md).
 
 ### Infra setup
 
-[Raspberry Pi OS](services/infra.md), [Pi-hole](services/pi-hole.md), [Avahi](services/avahi.md), [Uptime Kuma](services/uptime-kuma.md). You can set up Infra before Homelab is ready.
+[Raspberry Pi OS](services/infra.md), [Pi-hole](services/pi-hole.md), [Avahi](services/avahi.md), [Uptime Kuma](services/uptime-kuma/README.md). You can set up Infra before Homelab is ready.
 
 
 ## Technology stack
@@ -351,7 +348,9 @@ Install and test backup power using the [UPS deployment guide](services/ups.md).
 | Local DNS                  | Avahi / mDNS       |
 | Service Discovery          | docker-mdns        |
 | Reverse Proxy              | Traefik            |
-| Web service protocol       | HTTPS for Nextcloud, HTTP for other initial LAN routes |
+| Web service protocol       | HTTPS for Nextcloud and Immich, HTTP for other initial LAN routes |
+| Photo library              | Immich             |
+| Media streaming            | Jellyfin           |
 | Remote access              | RustDesk Server OSS |
 | IP assignment              | DHCP               |
 | Ad blocking                | Pi-hole            |
@@ -366,11 +365,13 @@ Install and test backup power using the [UPS deployment guide](services/ups.md).
 | Databases                  | PostgreSQL + Redis |
 | Monitoring                 | Uptime Kuma        |
 | Configuration storage      | Git                |
-| Backups                    | Not yet available  |
+| Backups                    | Forgejo recovery drill documented, scheduled backups pending |
 
 
 ### Checks to run during deployment
 
+- Direct SSH and OMV access by reserved IP. Check Kuma monitors from Infra.
+- File routes after recreating a backend and the proxy.
 - docker-mdns record updates when the physical interface's IP address changes.
 - SMART passthrough and DAS disk connection stability.
 - How storage-dependent containers behave if the DAS disconnects while running, and whether they stay stopped when the DAS is missing at startup.

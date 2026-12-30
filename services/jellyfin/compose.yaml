@@ -1,0 +1,22 @@
+services:
+  jellyfin:
+    image: "jellyfin/jellyfin:${JELLYFIN_TAG:?set the tested Jellyfin image tag}"
+    restart: "no"
+    volumes:
+      - "${APPDATA:?set the NVMe appdata path}/jellyfin/config:/config"
+      - "${APPDATA:?set the NVMe appdata path}/jellyfin/cache:/cache"
+      - type: bind
+        source: "${STORAGE_ROOT:?set the verified mount path}/media"
+        target: /media
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      proxy:
+        aliases: [homie-jellyfin]
+    labels:
+      docker-mdns.enable: "true"
+      docker-mdns.host: "media.local"
+networks:
+  proxy:
+    external: true

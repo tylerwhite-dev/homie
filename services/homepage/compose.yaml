@@ -1,0 +1,17 @@
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    restart: unless-stopped
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: home.local
+    volumes:
+      - "${APPDATA:?set the NVMe appdata path}/homepage:/app/config"
+    networks:
+      proxy:
+        aliases: [homie-homepage]
+    labels:
+      docker-mdns.enable: "true"
+      docker-mdns.host: "home.local"
+networks:
+  proxy:
+    external: true

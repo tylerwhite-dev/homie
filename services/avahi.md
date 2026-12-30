@@ -10,7 +10,7 @@ sudo apt install avahi-daemon avahi-utils
 sudo systemctl enable --now avahi-daemon
 ```
 
-Keep the clients and servers on the same multicast-capable LAN for initial testing. Allow UDP 5353 on that LAN. Avahi publishes the node names. [docker-mdns](docker-mdns.md) registers the Homelab application names with Avahi.
+Keep the clients and servers on the same multicast-capable LAN for initial testing. Allow UDP 5353 on that LAN. Avahi publishes the node names. [docker-mdns](docker-mdns/README.md) registers the Homelab application names with Avahi.
 
 ## Verify
 

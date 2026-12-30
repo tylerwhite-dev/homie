@@ -1,0 +1,11 @@
+http:
+  routers:
+    homepage:
+      entryPoints: [web]
+      rule: Host(`home.local`)
+      service: homepage
+  services:
+    homepage:
+      loadBalancer:
+        servers:
+          - url: http://homie-homepage:3000

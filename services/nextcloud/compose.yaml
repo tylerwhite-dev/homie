@@ -1,0 +1,65 @@
+services:
+  app:
+    image: nextcloud:35-apache
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: "${NEXTCLOUD_DB_PASSWORD:?set the Nextcloud database password}"
+      REDIS_HOST: redis
+      NEXTCLOUD_DATA_DIR: /var/www/nextcloud-data
+      NEXTCLOUD_TRUSTED_DOMAINS: cloud.local
+      APACHE_DISABLE_REWRITE_IP: "1"
+      TRUSTED_PROXIES: "${TRAEFIK_IP:?set the Traefik proxy address}"
+      OVERWRITEPROTOCOL: https
+      OVERWRITECLIURL: https://cloud.local
+    volumes:
+      - "${APPDATA:?set the NVMe appdata path}/nextcloud:/var/www/html"
+      - type: bind
+        source: "${STORAGE_ROOT:?set the verified mount path}/cloud"
+        target: /var/www/nextcloud-data
+        bind:
+          create_host_path: false
+    networks:
+      proxy:
+        aliases: [homie-nextcloud]
+      nextcloud_backend:
+    labels:
+      docker-mdns.enable: "true"
+      docker-mdns.host: "cloud.local"
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_ADMIN_PASSWORD:?set the PostgreSQL bootstrap password}"
+    volumes:
+      - "${APPDATA:?set the NVMe appdata path}/postgres/nextcloud:/var/lib/postgresql/data"
+    networks: [nextcloud_backend]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    volumes:
+      - "${APPDATA:?set the NVMe appdata path}/redis:/data"
+    networks: [nextcloud_backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+networks:
+  proxy:
+    external: true
+  nextcloud_backend:
+    name: nextcloud_backend
+    internal: true

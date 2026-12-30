@@ -1,0 +1,11 @@
+http:
+  routers:
+    forgejo:
+      entryPoints: [web]
+      rule: Host(`git.local`)
+      service: forgejo
+  services:
+    forgejo:
+      loadBalancer:
+        servers:
+          - url: http://homie-forgejo:3000

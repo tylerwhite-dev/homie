@@ -1,0 +1,18 @@
+services:
+  hbbs:
+    image: rustdesk/rustdesk-server:latest
+    command: hbbs
+    network_mode: host
+    volumes:
+      - /srv/appdata/rustdesk:/root
+    depends_on:
+      - hbbr
+    restart: unless-stopped
+
+  hbbr:
+    image: rustdesk/rustdesk-server:latest
+    command: hbbr
+    network_mode: host
+    volumes:
+      - /srv/appdata/rustdesk:/root
+    restart: unless-stopped

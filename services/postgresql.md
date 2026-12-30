@@ -2,7 +2,7 @@
 
 ## Download and start
 
-Use `postgres:17` from the [official PostgreSQL image](https://hub.docker.com/_/postgres). The [Nextcloud](nextcloud.md) and [Forgejo](forgejo.md) projects each include their own `db` service and private backend network. Keep both data directories on NVMe. Leave port 5432 unpublished. The examples use PostgreSQL 17's `/var/lib/postgresql/data`. Moving to a different major version requires a database migration.
+Use `postgres:17` from the [official PostgreSQL image](https://hub.docker.com/_/postgres). The [Nextcloud](nextcloud/README.md) and [Forgejo](forgejo/README.md) projects each include their own `db` service and private backend network. Keep both data directories on NVMe. Leave port 5432 unpublished. The examples use PostgreSQL 17's `/var/lib/postgresql/data`. Moving to a different major version requires a database migration.
 
 For a new project, fill in all required environment values, then start only the `db` service from the project directory.
 

@@ -1,0 +1,12 @@
+http:
+  routers:
+    immich:
+      entryPoints: [websecure]
+      rule: Host(`photos.local`)
+      service: immich
+      tls: {}
+  services:
+    immich:
+      loadBalancer:
+        servers:
+          - url: http://homie-immich:2283

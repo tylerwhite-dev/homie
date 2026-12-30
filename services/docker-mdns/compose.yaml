@@ -1,0 +1,9 @@
+services:
+  mdns:
+    image: ghcr.io/phyber/docker-mdns:${MDNS_TAG:?set the image tag}
+    network_mode: host
+    command: ["${LAN_INTERFACE:?set the Ethernet interface}"]
+    restart: unless-stopped
+    volumes:
+      - /run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:rw
+      - /var/run/docker.sock:/var/run/docker.sock:ro

@@ -1,0 +1,26 @@
+services:
+  syncthing:
+    image: syncthing/syncthing:latest
+    restart: "no"
+    environment:
+      PUID: "${SYNCTHING_UID:?set the service user ID}"
+      PGID: "${SYNCTHING_GID:?set the service group ID}"
+    ports:
+      - "22000:22000/tcp"
+      - "22000:22000/udp"
+    volumes:
+      - "${APPDATA:?set the NVMe appdata path}/syncthing:/var/syncthing"
+      - type: bind
+        source: "${STORAGE_ROOT:?set the verified mount path}/sync"
+        target: /var/syncthing/data
+        bind:
+          create_host_path: false
+    networks:
+      proxy:
+        aliases: [homie-syncthing]
+    labels:
+      docker-mdns.enable: "true"
+      docker-mdns.host: "sync.local"
+networks:
+  proxy:
+    external: true

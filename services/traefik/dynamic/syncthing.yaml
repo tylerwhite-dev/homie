@@ -1,0 +1,11 @@
+http:
+  routers:
+    syncthing:
+      entryPoints: [web]
+      rule: Host(`sync.local`)
+      service: syncthing
+  services:
+    syncthing:
+      loadBalancer:
+        servers:
+          - url: http://homie-syncthing:8384

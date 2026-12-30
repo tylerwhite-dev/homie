@@ -1,0 +1,20 @@
+services:
+  immich-server:
+    restart: "no"
+    ports: !reset []
+    volumes:
+      - type: bind
+        source: "${UPLOAD_LOCATION:?set the verified photo library path}"
+        target: /data
+        bind:
+          create_host_path: false
+    networks:
+      default:
+      proxy:
+        aliases: [homie-immich]
+    labels:
+      docker-mdns.enable: "true"
+      docker-mdns.host: "photos.local"
+networks:
+  proxy:
+    external: true

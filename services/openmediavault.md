@@ -8,7 +8,7 @@ Use a supported minimal [Debian installation](debian.md). On Debian 13, follow t
 
 1. Open `http://HOMELAB_IP/`, sign in using the initial credentials documented for that release, and change the administrator password.
 2. In OMV's network settings, verify Ethernet remains configured with DHCP and the hostname is `homelab`. Check [SSH](ssh.md) before closing the console.
-3. In **System → Workbench**, set the web administration port to `8080` and apply. Reopen `http://HOMELAB_IP:8080/` before deploying [Traefik](traefik.md).
+3. In **System → Workbench**, set the web administration port to `8080` and apply. Reopen `http://HOMELAB_IP:8080/` before deploying [Traefik](traefik/README.md).
 4. Continue with [OMV-Extras](omv-extras.md), [Docker Compose](openmediavault-compose.md), and [storage](storage.md).
 
 ## Verify
