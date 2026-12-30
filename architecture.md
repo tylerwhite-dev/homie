@@ -1,23 +1,20 @@
-# **Homelab architecture overview**
+# Homelab architecture
 
+This is the planned LAN setup. The deployment checks at the end are still pending.
 
 ```mermaid
 flowchart TD
     Internet --> Router["<b>Wi-Fi router</b><br/>DHCP / gateway"]
-    Router -->|"Ethernet · fixed IP"| Infra["<b>Infra</b><br/>infra.local"]
+    Router -->|"Ethernet · DHCP reservation"| Infra["<b>Infra</b><br/>infra.local"]
     Router -->|"Ethernet · DHCP"| Homelab["<b>Homelab</b><br/>homelab.local"]
-    Homelab -->|USB| DAS["<b>External storage</b><br/>ext4 / mergerfs disks"]
+    Homelab -->|USB| DAS["<b>External storage</b><br/>USB SSD first · DAS / mergerfs planned"]
 ```
 
+## Node layout
 
+### Homelab
 
-# **Node layout**
-
-## **Node 1 — Homelab**
-
-**Homelab**
-
-`homelab.local` · Ethernet · DHCP
+`homelab.local` uses Ethernet and DHCP. The plan is to run Debian 13 and OpenMediaVault 8 on amd64.
 
 ```mermaid
 flowchart TD
@@ -48,7 +45,7 @@ flowchart TD
 |System drive|NVMe SSD|
 |External storage|DAS|
 
-### **Services**
+#### Services
 
 | Service             | Purpose                        | Runtime | Priority   |
 | ------------------- | ------------------------------ | ------ | ----------- |
@@ -65,11 +62,11 @@ flowchart TD
 | RustDesk Server OSS | Remote access (hbbs + hbbr)    | Docker | Core        |
 | Homepage            | Dashboard                      | Docker | Optional    |
 
-OpenMediaVault will manage storage and Compose projects through the `openmediavault-compose` plugin. Installing Cockpit, Dockge, or Portainer separately is therefore optional.
+OpenMediaVault will manage storage and Compose projects through the `openmediavault-compose` plugin. Cockpit, Dockge and Portainer are optional.
 
-## **Node 2 — Infra**
+### Infra
 
-`infra.local` · Ethernet · fixed IP
+`infra.local` uses Ethernet and a DHCP reservation. The plan is to run Raspberry Pi OS Lite (64-bit) on arm64. Both nodes use the main home network segment. Start with LAN access only.
 
 | Service     | Purpose                        | Runtime     |
 | ----------- | ------------------------------ | ----------- |
@@ -77,11 +74,9 @@ OpenMediaVault will manage storage and Compose projects through the `openmediava
 | Avahi       | mDNS                           | Native      |
 | Uptime Kuma | Independent Homelab monitoring | Docker      |
 
-# **Network architecture**
+## Network architecture
 
-The planned setup uses:
-
-**DHCP + Avahi + docker-mdns + Traefik.**
+The router assigns LAN addresses through DHCP. Avahi publishes local names, docker-mdns registers container names, and Traefik routes web traffic.
 
 ```mermaid
 flowchart TD
@@ -98,14 +93,14 @@ flowchart TD
     Pihole --> Upstream[Upstream DNS]
 ```
 
-### **Domain names**
+### Domain names
 
 |Address|Service|
 |---|---|
 |`homelab.local`|Homelab, SSH|
 |`homelab.local:21116`|RustDesk ID Server|
 |`homelab.local:21117`|RustDesk Relay|
-|`cloud.local`|Nextcloud|
+|`https://cloud.local`|Nextcloud Files, Calendar, Contacts and Photos|
 |`git.local`|Forgejo|
 |`ha.local`|Home Assistant|
 |`sync.local`|Syncthing|
@@ -114,11 +109,11 @@ flowchart TD
 |`infra.local/admin`|Pi-hole|
 |`infra.local:3001`|Uptime Kuma|
 
-### **Adding a service**
+### Adding a service
 
 For web services, specify docker-mdns and Traefik labels in `compose.yaml`. RustDesk uses its own TCP/UDP protocols and connects directly through the host address.
 
-For example, for Forgejo:
+The Forgejo example shows the labels. Use the [Forgejo guide](services/forgejo.md) to add the database.
 
 ```
 services:
@@ -146,24 +141,17 @@ networks:
     external: true
 ```
 
-This abbreviated example omits database configuration.
+On container startup, docker-mdns reads the labels and publishes the name through Avahi. Traefik reads its labels and adds the route. The labels replace per-service scripts, systemd templates, event handlers and manual DNS entries.
 
-After the container starts, docker-mdns publishes its name through Avahi and Traefik creates a route automatically. Both projects support configuration through Docker labels.
-
-GitHub+1
-
-No separate scripts, systemd templates, event handlers, or manual DNS settings are needed for each service.
-
-# **Docker networks**
+## Docker networks
 
 ```mermaid
 flowchart TD
-    LAN[Home LAN] -->|"HTTP :80"| Traefik
+    LAN[Home LAN] -->|"HTTP :80 · HTTPS :443"| Traefik
     subgraph Homelab["<b>Homelab</b>"]
         subgraph Proxy["<b>proxy network</b>"]
             Traefik --> Nextcloud
             Traefik --> Forgejo
-            Traefik --> HA[Home Assistant]
             Traefik --> Syncthing
         end
         subgraph NextcloudBackend["<b>nextcloud_backend</b>"]
@@ -179,10 +167,12 @@ flowchart TD
         subgraph Host["<b>Host network</b>"]
             Mdns[docker-mdns]
             Avahi
+            HA[Home Assistant]
             Files[SMB / NFS]
             RustDesk[RustDesk hbbs / hbbr]
         end
         Engine["<b>Docker Engine</b><br/>Embedded DNS · IPAM · bridge networks · port mapping"]
+        Traefik -->|"Host route :8123"| HA
     end
 ```
 
@@ -191,26 +181,26 @@ flowchart TD
 | `proxy`             | Traefik and web applications                 |
 | `nextcloud_backend` | Nextcloud, PostgreSQL, Redis                  |
 | `forgejo_backend`   | Forgejo, PostgreSQL                           |
-| `host`              | docker-mdns, RustDesk, Home Assistant if needed |
+| `host`              | docker-mdns, RustDesk, Home Assistant on Homelab, Uptime Kuma on Infra |
 | LAN                 | Physical devices                              |
 
-Docker's internal DNS resolves container names automatically. Static IP addresses are not needed here either.
+Docker's internal DNS resolves container names even when their IP addresses change.
 
-The OMV web interface will need to move to another port, such as 8080, to free port 80 for Traefik. A separate route to the host will be created for `nas.local`.
+Move the OMV web interface to another port, such as 8080, so Traefik can listen on port 80. Add a Traefik route from `nas.local` to OMV on the host.
 
-SMB, SSH, RustDesk, and Syncthing synchronization protocols use their respective ports directly, without the HTTP proxy.
+Nextcloud will use [LAN HTTPS with a private CA](services/nextcloud-https.md). Client trust and compatibility are pending verification. Use [the Nextcloud client guide](services/nextcloud-clients.md) to pilot migration from Google Drive, Calendar, Contacts and Photos.
 
-# **RustDesk — remote access**
+SMB, SSH, RustDesk and Syncthing file transfers connect directly to their service ports.
 
-RustDesk Server OSS runs on Homelab. Server and client setup is described in the [RustDesk document](services/rustdesk.md).
+## RustDesk remote access
 
-# **Storage**
+RustDesk Server OSS runs on Homelab. The [RustDesk guide](services/rustdesk.md) covers the server and clients.
 
-**External DAS storage**
+## Storage
 
-Independent disks without hardware RAID. Storage is managed through OpenMediaVault.
+Start with one ext4 SSD in a USB enclosure. Add the DAS and mergerfs pool later using the [storage guide](services/storage.md). OpenMediaVault manages the disks, which keep separate file systems and use no hardware RAID.
 
-### **Data placement**
+### Data placement
 
 |Data|NVMe SSD|DAS|
 |---|---|---|
@@ -228,15 +218,13 @@ Independent disks without hardware RAID. Storage is managed through OpenMediaVau
 |Syncthing files||✓|
 |Documents and archives||✓|
 
-### **Disk organization**
+### Disk organization
 
-Start with **ext4 + mergerfs**, without RAID or SnapRAID.
+For the DAS, use ext4 and mergerfs without RAID or SnapRAID. Add HDDs of different sizes as needed. mergerfs can extend the pool without rebuilding it.
 
-mergerfs allows HDDs of different capacities to be added gradually without recreating the entire array.
+If an HDD fails, its files are lost. Each remaining disk keeps its own file system.
 
-If one HDD fails, the files on that disk are lost; the remaining disks retain independent file systems.
-
-### **Directory structure**
+### Directory structure
 
 ```
 /srv/
@@ -270,82 +258,88 @@ If one HDD fails, the files on that disk are lost; the remaining disks retain in
     └── archives/
 ```
 
-The actual mount points will be determined by OpenMediaVault.
+OpenMediaVault assigns the mount points.
 
-# **Pi-hole and infrastructure independence**
+During initial setup, check the external mount before starting Nextcloud and Syncthing by hand. Repeat the check after reboot. Add automatic startup once you've tested that both services wait for the mount.
 
-Pi-hole is hosted on Infra, which has the only fixed IP address among the servers. This meets Pi-hole's requirements.
+## Backup power (planned)
 
-It does not resolve local Homelab names.
+```mermaid
+flowchart TD
+    Mains[Utility power] --> UPS[UPS]
+    UPS -->|Switched battery-backed group| Homelab[Homelab]
+    UPS -->|Same group| DAS[DAS]
+    UPS -->|Separate battery-backed outlet| Infra[Infra]
+    UPS -. USB / NUT .-> Homelab
+```
 
-**Local resources**
+When the UPS is on battery and charge falls below 50%, Homelab will stop services, unmount the DAS, and shut down. The UPS will then cut power to the Homelab and DAS outlet group while keeping Infra powered.
 
-git.local, cloud.local
+See the [UPS deployment guide](services/ups.md) for hardware selection, wiring, NUT configuration, and commissioning.
 
-mDNS
+## Pi-hole and local name resolution
 
-**Homelab**
-
-Independent of Pi-hole
-
-**Internet resources**
-
-google.com, github.com
-
-Pi-hole
-
-**Upstream DNS**
-
-Ad filtering
+Reserve Infra's address on the home router for Pi-hole. Clients resolve `git.local` and `cloud.local` through mDNS, so Homelab's local names keep working if Pi-hole stops. For internet names such as `google.com` and `github.com`, Pi-hole filters queries and forwards allowed ones to an upstream DNS resolver.
 
 | Device                | IP assignment   |
 | --------------------- | --------------- |
 | Homelab               | DHCP            |
-| Infra                 | Fixed IP        |
+| Infra                 | DHCP reservation |
 | Docker containers     | Automatic       |
 | Client devices        | DHCP            |
 
+## Failure scenarios
 
-
-# **Failure scenarios**
+See the [service dependency graph](service-dependencies.md) for runtime requirements and client access paths.
 
 | Event                   | Consequences                                             |
 | ----------------------- | -------------------------------------------------------- |
 | Homelab IP change       | Names remain available after mDNS updates                |
 | Container recreation    | Traefik updates the route                                |
 | Pi-hole outage          | Local services remain available                          |
-| RustDesk hbbs failure   | New ID connections unavailable; direct IP may work      |
-| RustDesk hbbr failure   | Direct P2P connections work; relay is unavailable        |
+| RustDesk hbbs failure   | New ID connections fail. Direct IP may work.      |
+| RustDesk hbbr failure   | Direct P2P connections work. Relay connections fail.        |
 | DAS disconnected        | Files on HDDs are unavailable                            |
 | HDD failure             | Data on that disk is lost                                |
 | NVMe failure            | Applications unavailable and their data at risk         |
 | Router replacement      | Core services retain their names where mDNS is supported |
 
-# **Deployment plan**
+## Deployment plan
 
-## Prepare Homelab
-Debian, OpenMediaVault, OMV-Extras, SSH.
+### Prepare Homelab
 
-## Container infrastructure
-Docker Engine, Docker Compose, openmediavault-compose.
+[Debian](services/debian.md), [OpenMediaVault](services/openmediavault.md), [OMV-Extras](services/omv-extras.md), [SSH](services/ssh.md).
 
-## Network infrastructure
-Avahi, docker-mdns, Traefik. Verify mDNS and DHCP address changes.
+### Container infrastructure
 
-## Storage
-DAS, ext4, mergerfs, SMB / NFS.
+[Docker Engine and Compose](services/docker.md), [OMV Compose plugin](services/openmediavault-compose.md).
 
-## Core applications
-Forgejo, Nextcloud, PostgreSQL, Redis, Syncthing, RustDesk Server OSS (hbbs + hbbr). Verify client registration, P2P, and relay.
+### Network infrastructure
 
-## Home automation
-Home Assistant
+[Router and DHCP](services/router.md), [Avahi](services/avahi.md), [docker-mdns](services/docker-mdns.md), [Traefik](services/traefik.md). Verify mDNS and DHCP address changes.
 
-## Infra
-Pi-hole, Avahi, Uptime Kuma.
+### Storage
+
+[USB SSD and ext4, then DAS and mergerfs](services/storage.md), [SMB and NFS](services/smb-nfs.md).
+
+### Backup power
+
+Install and test backup power using the [UPS deployment guide](services/ups.md).
+
+### Core applications
+
+[Forgejo](services/forgejo.md), [Nextcloud](services/nextcloud.md), [PostgreSQL](services/postgresql.md), [Redis](services/redis.md), [Syncthing](services/syncthing.md), [RustDesk](services/rustdesk.md). Verify Nextcloud client access, RustDesk registration, P2P and relay. Add [Homepage](services/homepage.md) if desired.
+
+### Home automation
+
+[Home Assistant](services/home-assistant.md).
+
+### Infra setup
+
+[Raspberry Pi OS](services/infra.md), [Pi-hole](services/pi-hole.md), [Avahi](services/avahi.md), [Uptime Kuma](services/uptime-kuma.md). You can set up Infra before Homelab is ready.
 
 
-# **Technology stack**
+## Technology stack
 
 | Category                   | Choice             |
 | -------------------------- | ------------------ |
@@ -357,7 +351,7 @@ Pi-hole, Avahi, Uptime Kuma.
 | Local DNS                  | Avahi / mDNS       |
 | Service Discovery          | docker-mdns        |
 | Reverse Proxy              | Traefik            |
-| Web service protocol       | HTTP               |
+| Web service protocol       | HTTPS for Nextcloud, HTTP for other initial LAN routes |
 | Remote access              | RustDesk Server OSS |
 | IP assignment              | DHCP               |
 | Ad blocking                | Pi-hole            |
@@ -375,12 +369,11 @@ Pi-hole, Avahi, Uptime Kuma.
 | Backups                    | Not yet available  |
 
 
-The following aspects of the proposed design still need to be verified during deployment:
+### Checks to run during deployment
 
 - docker-mdns record updates when the physical interface's IP address changes.
 - SMART passthrough and DAS disk connection stability.
-- Correct container behavior when the DAS is disconnected.
-- HTTP access to services from client applications.
-- Resolution of `homelab.local` in RustDesk on all client operating systems, including after a DHCP address change; use the IP address for diagnostics if needed.
+- How storage-dependent containers behave if the DAS disconnects while running, and whether they stay stopped when the DAS is missing at startup.
+- Client access to HTTP services, plus Nextcloud HTTPS trust, file sync, DAV sync and photo uploads on the intended platforms.
+- RustDesk lookup of `homelab.local` on every client OS, including after a DHCP address change. Try the IP if the hostname fails.
 - Direct P2P connections and fallback relay operation, with ports accessible only from the LAN.
-
