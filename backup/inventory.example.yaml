@@ -1,0 +1,59 @@
+# Copy outside the repository. Fill with verified values and references only.
+# Store passwords, keys and Push URLs in separately protected files.
+deployment:
+  selected_sets: []
+  maintenance_window: null
+  time_zone: null
+
+homelab:
+  ssh_target: null
+  compose_root: null
+  appdata_root: null
+  state_dir: null
+  staging_dir: null
+  restic_version: null
+
+# Key by name. Record the exact mount point and UUID for each ext4 filesystem.
+# For mergerfs, also record the pool source and the expected branch mounts.
+source_mounts: {}
+
+nightly_repository:
+  backend: null # usb or sftp
+  location: null # absolute path or sftp:SSH_ALIAS:/absolute/path
+  repository_id: null
+  password_file: null
+  usb_mount: null
+  usb_filesystem_uuid: null
+  sftp_ssh_alias: null
+  sftp_host_key_fingerprint: null
+  sftp_ssh_key_file: null
+  sftp_known_hosts_file: null
+
+offline_repository:
+  mount: null
+  filesystem_uuid: null
+  location: null
+  repository_id: null
+  password_file: null
+  selected_sets: []
+  rotation_owner: null
+
+automation:
+  calendar: null
+  job_timeout: null
+  kuma_push_config_file: null # path only, never the URL
+
+# Repeat for each approved application or file set. Remove this example entry.
+backup_sets:
+  replace-with-set-name:
+    source_host: null
+    source_mounts: [] # keys from source_mounts above
+    source_paths: []
+    compose_project: null
+    compose_files: []
+    compose_env_file: null
+    writers: [] # Compose services, separate jobs or other writing clients
+    database_service: null
+    database_name: null
+    capture_method: null # service backup/export, stopped writers, or static files
+    image_versions: {}

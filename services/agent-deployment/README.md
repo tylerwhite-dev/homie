@@ -14,6 +14,8 @@ Use the [architecture](../../architecture.md) for deployment scope and the [serv
 
 Run independent work when its own checks pass. Infra can run Pi-hole and Kuma while Homelab is being prepared. RustDesk can start once its Docker host, local storage and ports are ready. If a prerequisite fails, pause only the work that depends on it.
 
+When backups are in scope, follow the [backup agent rules](../../backup/AGENTS.md) and [deployment guide](../../backup/deployment.md).
+
 ## What the agent can do
 
 - With confirmed SSH and sudo access, inspect both nodes, install approved packages, stage Compose projects, and run server-side checks. Use an authorized LAN browser session for OMV and application setup screens.

@@ -319,6 +319,10 @@ See the [service dependency graph](service-dependencies.md) for runtime requirem
 
 Install and test backup power using the [UPS deployment guide](services/ups.md).
 
+### Backups
+
+Follow the [backup and recovery plan](backup/README.md) to prepare external storage, test a restore and schedule backups before migrating primary data.
+
 ### Core applications
 
 [Forgejo](services/forgejo/README.md), [Nextcloud](services/nextcloud/README.md), [PostgreSQL](services/postgresql.md), [Redis](services/redis.md), [Syncthing](services/syncthing/README.md), [RustDesk](services/rustdesk/README.md). Verify Nextcloud client access, RustDesk registration, P2P and relay. Add [Homepage](services/homepage/README.md) if desired.
@@ -365,7 +369,7 @@ Pilot [Immich](services/immich/README.md) with a sample photo library and verify
 | Databases                  | PostgreSQL + Redis |
 | Monitoring                 | Uptime Kuma        |
 | Configuration storage      | Git                |
-| Backups                    | Forgejo recovery drill documented, scheduled backups pending |
+| Backups                    | [External restic repository and offline copy](backup/README.md) planned |
 
 
 ### Checks to run during deployment

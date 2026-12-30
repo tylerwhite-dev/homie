@@ -7,3 +7,5 @@
 - Do not add passwords, private keys, tokens, or other secrets to the repository. Use placeholders in examples.
 - Mark plans and unverified settings as such. Only describe a setting as deployed or tested when that has happened.
 - For deployment requests, read [the service deployment instructions](services/AGENTS.md) before taking deployment actions.
+- For backup or recovery work, read the [backup agent rules](backup/AGENTS.md).
+- For troubleshooting, upgrades or changes to maintenance tools, read the [maintenance agent rules](maintenance/AGENTS.md).

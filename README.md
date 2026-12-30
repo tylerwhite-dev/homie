@@ -17,3 +17,7 @@ For an agent-led deployment, use the [agent deployment guide](services/agent-dep
 | Application backends | [PostgreSQL](services/postgresql.md), [Redis](services/redis.md) |
 | Applications | [Forgejo](services/forgejo/README.md), [Home Assistant](services/home-assistant/README.md), [RustDesk](services/rustdesk/README.md), [Homepage](services/homepage/README.md) |
 | Monitoring | [Uptime Kuma](services/uptime-kuma/README.md) |
+
+## Maintenance
+
+Use the [maintenance guide](maintenance/README.md) for troubleshooting, read-only diagnostics and upgrades. The [backup guide](backup/README.md) covers the restic job and recovery.
